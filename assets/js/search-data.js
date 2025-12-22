@@ -440,8 +440,8 @@ ninja.data = [{
           description: "",
           section: "Books",handler: () => {
               window.location.href = "/books/the_godfather/";
-            },},{id: "news-create-my-personal-website",
-          title: 'Create my personal website!',
+            },},{id: "news-created-my-personal-website",
+          title: 'Created my personal website!',
           description: "",
           section: "News",},{id: "projects-project-1",
           title: 'project 1',
