@@ -1,2 +1,5 @@
 # Force LF line endings, needed for Docker to work on Windows
 *.sh text eol=lf
+# Preserve Quartz build hashes on Windows
+notes/** -text
+_posts/quartz/** -text

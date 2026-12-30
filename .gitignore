@@ -12,3 +12,6 @@ node_modules/
 vendor
 .idea
 .venv
+
+# Local Quartz build tools and staging
+/.quartz-local/

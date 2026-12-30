@@ -1,0 +1,298 @@
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { execFileSync } from "node:child_process";
+import { createRequire } from "node:module";
+import { createHash } from "node:crypto";
+
+const root = fileURLToPath(new URL("../", import.meta.url));
+process.chdir(root);
+const args = process.argv.slice(2);
+if (args.some((a) => !["--publish", "--allow-empty", "--check"].includes(a)))
+  throw Error("Unknown option");
+const source = path.resolve(process.env.NOTES_SOURCE || "D:/notes/Blog");
+const quartz = path.resolve(".quartz-local");
+const rev = "260c208ebbb402fa1a70fb4122f9cc87ed943498";
+const run = (cmd, argv, cwd = root) =>
+  execFileSync(cmd, argv, { cwd, stdio: "inherit" });
+const git = (...argv) => execFileSync("git", argv, { encoding: "utf8" }).trim();
+const read = (f) => fs.readFileSync(f, "utf8");
+const hash = (f) =>
+  createHash("sha256").update(fs.readFileSync(f)).digest("hex");
+const posix = (f) => f.split(path.sep).join("/");
+const manifest = "_quartz/generated.json";
+const previous = fs.existsSync(manifest) ? JSON.parse(read(manifest)) : {};
+const fail = (msg) => {
+  throw Error(msg);
+};
+if (!fs.statSync(source).isDirectory() || fs.lstatSync(source).isSymbolicLink())
+  fail("Invalid Blog folder");
+if (!fs.existsSync(quartz)) {
+  run("git", ["init", "-q", quartz]);
+  run(
+    "git",
+    ["fetch", "--depth=1", "https://github.com/jackyzha0/quartz.git", rev],
+    quartz,
+  );
+  run("git", ["checkout", "--detach", rev], quartz);
+}
+if (git("-C", quartz, "rev-parse", "HEAD") !== rev)
+  fail("Unexpected Quartz version");
+if (!fs.existsSync(path.join(quartz, "node_modules/yaml/package.json"))) {
+  if (process.platform === "win32")
+    run("cmd.exe", ["/d", "/c", "npm ci --no-audit --no-fund"], quartz);
+  else run("npm", ["ci", "--no-audit", "--no-fund"], quartz);
+}
+const yaml = createRequire(path.join(quartz, "package.json"))("yaml");
+fs.copyFileSync(
+  "_quartz/quartz.config.yaml",
+  path.join(quartz, "quartz.config.yaml"),
+);
+const walk = (dir) =>
+  fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
+    if (e.name.startsWith(".")) return [];
+    const file = path.join(dir, e.name);
+    if (e.isSymbolicLink()) fail("Links not allowed: " + file);
+    return e.isDirectory() ? walk(file) : [file];
+  });
+const notes = new Map();
+const files = walk(source);
+for (const file of files.filter((f) => /\.md$/i.test(f))) {
+  const match = read(file)
+    .replace(/^\uFEFF/, "")
+    .match(/^---\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)([\s\S]*)$/);
+  if (!match) continue;
+  const fm = yaml.parse(match[1], { maxAliasCount: 0 });
+  if (fm?.publish !== true || fm.draft === true) continue;
+  if (fm.password || fm.private || fm.encrypted || fm.unlisted)
+    fail("Conflicting privacy flags: " + file);
+  const name = path.basename(file, ".md");
+  if (/^(index|404|tags|static)$/i.test(name) || notes.has(name.toLowerCase()))
+    fail("Reserved or duplicate filename: " + file);
+  const { title = name, description = "", date, tags = [] } = fm;
+  if (
+    !/^\d{4}-\d\d-\d\d$/.test(date) ||
+    new Date(date).toISOString().slice(0, 10) !== date
+  )
+    fail("Set date: YYYY-MM-DD in " + file);
+  if (
+    !Array.isArray(tags) ||
+    tags.some((t) => typeof t !== "string" || !/^[\p{L}\p{N}_-]+$/u.test(t))
+  )
+    fail("Use simple tag names in " + file);
+  for (const v of [title, description])
+    if (typeof v !== "string" || /[<>\r\n]|\{[%{]/.test(v))
+      fail("Use plain text metadata: " + file);
+  const body = match[2];
+  notes.set(name.toLowerCase(), {
+    name,
+    meta: { title, description, date, tags, publish: true },
+    body,
+  });
+}
+if (!notes.size && !args.includes("--allow-empty"))
+  fail("No selected notes. To withdraw the last note pass --allow-empty.");
+const work = fs.mkdtempSync(path.join(quartz, "stage-"));
+const input = path.join(work, "input"),
+  output = path.join(work, "output");
+fs.mkdirSync(input);
+const md = (meta, body) => "---\n" + yaml.stringify(meta) + "---\n\n" + body;
+const selected = [...notes.values()].sort((a, b) =>
+  b.meta.date.localeCompare(a.meta.date),
+);
+const assets = new Set();
+for (const { name, meta, body } of selected) {
+  const prose = body
+    .replace(/^```[^\n]*\n[\s\S]*?^```[ \t]*$/gm, "")
+    .replace(/`[^`\n]*`/g, "");
+  const refs = [
+    ...prose.matchAll(/\[\[([^\]|#]+)(?:[^\]]*)\]\]|\]\(([^)]+)\)/g),
+  ];
+  for (const m of refs) {
+    const target = decodeURIComponent(
+      (m[1] || m[2]).split("#")[0].trim().replace(/^<|>$/g, ""),
+    );
+    if (!target || /^(https?:|mailto:|tel:)/i.test(target)) continue;
+    if (notes.has(target.replace(/\.md$/i, "").toLowerCase())) continue;
+    if (
+      !/^assets\/[^/\\:]+\.(png|jpe?g|webp|gif|pdf|avif)$/i.test(target) ||
+      !files.includes(path.join(source, target))
+    )
+      fail(name + ": unknown or unpublished link: " + target);
+    assets.add(target);
+  }
+  fs.writeFileSync(path.join(input, name + ".md"), md(meta, body));
+  console.log("Selected:", meta.date, name);
+}
+for (const a of assets) {
+  console.log("Attachment:", a);
+  fs.mkdirSync(path.join(input, "assets"), { recursive: true });
+  fs.copyFileSync(path.join(source, a), path.join(input, a));
+}
+const index = selected
+  .map((n) => "- " + n.meta.date + " · [[" + n.name + "|" + n.meta.title + "]]")
+  .join("\n");
+fs.writeFileSync(
+  path.join(input, "index.md"),
+  md(
+    {
+      title: "Notes",
+      publish: true,
+      date: selected[0]?.meta.date || "2026-12-30",
+    },
+    "[← Blog](https://scye5.github.io/blog/)\n\n" + index + "\n",
+  ),
+);
+run(
+  process.execPath,
+  [
+    "quartz/bootstrap-cli.mjs",
+    "build",
+    "-d",
+    posix(path.relative(quartz, input)),
+    "-o",
+    posix(path.relative(quartz, output)),
+  ],
+  quartz,
+);
+const pages = Object.values(
+  JSON.parse(read(path.join(output, "static/contentIndex.json"))),
+);
+const next = new Map();
+for (const f of walk(output))
+  next.set("notes/" + posix(path.relative(output, f)), f);
+for (const { name, meta, body } of selected) {
+  const page = pages.find((p) => p.filePath === name + ".md");
+  if (
+    !page ||
+    !next.has("notes/" + page.slug + ".html") ||
+    !/^[\p{L}\p{N}_.-]+$/u.test(page.slug)
+  )
+    fail("Check Quartz slug: " + name);
+  const slug = page.slug;
+  const stub = path.join(work, slug + ".md");
+  const { title, date, description, tags } = meta;
+  fs.writeFileSync(
+    stub,
+    md(
+      {
+        layout: "post",
+        title,
+        date,
+        description,
+        tags,
+        redirect: "/notes/" + slug + ".html",
+        read_minutes: Math.max(
+          1,
+          Math.ceil(body.trim().split(/\s+/).length / 200),
+        ),
+      },
+      "",
+    ),
+  );
+  next.set("_posts/quartz/" + date + "-" + slug + ".md", stub);
+}
+if (next.size !== walk(output).length + notes.size)
+  fail("Duplicate output name");
+const generated = Object.fromEntries(
+  [...next].map(([dest, f]) => [dest, hash(f)]),
+);
+const paths = new Set([...Object.keys(previous), ...next.keys()]);
+for (const dest of paths) {
+  if (
+    !/^(notes|_posts\/quartz)\//.test(dest) ||
+    /[\\:]/.test(dest) ||
+    dest.split("/").some((s) => !s || s.startsWith("."))
+  )
+    fail("Invalid path " + dest);
+  for (let p = dest; p !== "."; p = path.dirname(p))
+    if (fs.existsSync(p) && fs.lstatSync(p).isSymbolicLink())
+      fail("Unexpected link " + p);
+  if (fs.existsSync(dest) && !Object.hasOwn(previous, dest))
+    fail("Refusing to overwrite " + dest);
+  if (
+    fs.existsSync(dest) &&
+    hash(dest) !== previous[dest] &&
+    hash(dest) !== generated[dest]
+  )
+    fail("Modified generated file: " + dest);
+}
+for (const [dest, f] of next) {
+  if (fs.existsSync(dest) && hash(dest) === generated[dest]) continue;
+  fs.mkdirSync(path.dirname(dest), { recursive: true });
+  fs.copyFileSync(f, dest);
+}
+for (const dest of Object.keys(previous))
+  if (!next.has(dest) && fs.existsSync(dest)) {
+    console.log("Withdraw:", dest);
+    fs.unlinkSync(dest);
+  }
+fs.writeFileSync(manifest, JSON.stringify(generated, null, 2) + "\n");
+if (path.dirname(work) === quartz && path.basename(work).startsWith("stage-"))
+  fs.rmSync(work, { recursive: true });
+console.log(
+  "Blog: http://localhost:8080/blog/   Notes: http://localhost:8080/notes/",
+);
+
+if (args.includes("--publish") || args.includes("--check")) {
+  if (
+    git("branch", "--show-current") !== "main" ||
+    !/^https:\/\/github\.com\/scye5\/scye5\.github\.io(\.git)?\/?$/i.test(
+      git("remote", "get-url", "--push", "origin"),
+    )
+  )
+    fail("Check branch and origin");
+  if (git("diff", "--cached", "--name-only"))
+    fail("Commit or unstage existing staged changes first");
+  const first = !git("ls-tree", "--name-only", "HEAD", "--", manifest);
+  const tracked = first ? {} : JSON.parse(git("show", "HEAD:" + manifest));
+  const scope = new Set([...Object.keys(tracked), ...next.keys(), manifest]);
+  if (first) {
+    const setup = [
+      "_config.yml",
+      "_pages/blog.md",
+      ".gitignore",
+      ".gitattributes",
+      "_plugins/quartz_static.rb",
+      "_quartz/quartz.config.yaml",
+      "_quartz/README.md",
+      "bin/publish-notes.mjs",
+      "bin/publish-notes.ps1",
+    ];
+    const baseline = path.join(quartz, "setup-hashes.json");
+    if (fs.existsSync(baseline)) {
+      const hashes = JSON.parse(read(baseline));
+      for (const f of setup)
+        if (hashes[f] !== hash(f))
+          fail(
+            "Review and commit setup edits before initial publication: " + f,
+          );
+    }
+    for (const f of setup) scope.add(f);
+  }
+  const stage = (dry) =>
+    execFileSync(
+      "git",
+      [
+        "--literal-pathspecs",
+        "add",
+        ...(dry ? ["--dry-run"] : []),
+        "-A",
+        "--pathspec-from-file=-",
+        "--pathspec-file-nul",
+      ],
+      { input: [...scope].join("\0") + "\0", encoding: "utf8" },
+    );
+  const changes = stage(true).trim();
+  if (!changes) console.log("Already up to date.");
+  else if (args.includes("--check"))
+    console.log("Dry run only. Paths changed:", changes.split("\n").length);
+  else {
+    run("git", ["fetch", "origin", "main"]);
+    if (git("rev-parse", "HEAD") !== git("rev-parse", "origin/main"))
+      fail("Sync main first; refusing to push other commits");
+    stage(false);
+    run("git", ["commit", "-m", "Publish selected Obsidian notes"]);
+    run("git", ["push", "origin", "HEAD:main"]);
+  }
+}
