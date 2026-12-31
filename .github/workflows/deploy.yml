@@ -6,6 +6,7 @@ on:
       - master
       - main
     paths:
+      - "notes/**"
       - "assets/**"
       - "_sass/**"
       - "_scripts/**"
@@ -98,6 +99,15 @@ jobs:
         run: |
           npm install -g purgecss
           purgecss -c purgecss.config.js
+      # Quartz already minifies and fingerprints its assets. Jekyll's CSS
+      # minifier rewrites media queries and can break the responsive grid.
+      - name: Preserve the original Quartz build
+        run: |
+          cp -a notes/. _site/notes/
+          diff -qr notes _site/notes
+          touch _site/.nojekyll
+          # Bypass previously cached, re-minified styles on the first fixed deploy.
+          find _site/notes -name '*.html' -exec sed -i -E 's@(href="\.[^"]+\.css)"@\1?quartz=1"@g' {} +
       - name: Deploy 🚀
         if: github.event_name != 'pull_request'
         uses: JamesIves/github-pages-deploy-action@v4
