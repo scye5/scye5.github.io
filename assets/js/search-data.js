@@ -72,7 +72,18 @@ ninja.data = [{
               handler: () => {
                 window.location.href = "/blog/";
               },
-            },{id: "post-einops-for-deep-learning",
+            },{id: "post-attention-amp-transformers",
+        
+          title: "Attention &amp; Transformers",
+        
+        description: "",
+        section: "Posts",
+        handler: () => {
+          
+            window.location.href = "/notes/attention--and--transformers.html";
+          
+        },
+      },{id: "post-einops-for-deep-learning",
         
           title: "Einops for Deep Learning",
         
