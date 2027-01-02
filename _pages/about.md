@@ -6,7 +6,8 @@ permalink: /
 
 profile:
   align: left
-  image: nailong.jpg
+  #image: nailong.jpg
+  image: selfie.jpg
   image_circular: false # crops the image to make it circular
   more_info: |
     <div style="font-family: sans-serif; font-size: 15px; line-height: 2;">
