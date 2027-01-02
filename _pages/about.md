@@ -1,17 +1,37 @@
 ---
 layout: about
-title: about
+title: About
 permalink: /
-subtitle: <a href='#'>Affiliations</a>. Address. Contacts. Motto. Etc.
+# subtitle: <a href='#'>Affiliations</a>. Address. Contacts. Motto. Etc.
 
 profile:
   align: left
   image: nailong.jpg
   image_circular: false # crops the image to make it circular
-  # more_info: >
-  #   # <p>555 your office number</p>
-  #   <p>123 your address street</p>
-  #   <p>Your City, State 12345</p>
+  more_info: |
+    <div style="font-family: sans-serif; font-size: 15px; line-height: 2;">
+      <div>
+        <i class="fa-solid fa-envelope fa-fw"></i>
+        <a href="yeshengchang26@mails.ucas.ac.cn">Email</a>
+      </div>
+      <div>
+        <i class="fa-brands fa-github fa-fw"></i>
+        <a href="https://github.com/scye5/" target="_blank">GitHub</a>
+      </div>
+      <div>
+        <i class="ai ai-google-scholar ai-fw"></i>
+        <a href="https://scholar.google.com/citations?user=YOUR_ID" target="_blank">Google Scholar</a>
+      </div>
+      <div>
+        <i class="ai ai-orcid ai-fw"></i>
+        <a href="https://orcid.org/YOUR_ID" target="_blank">ORCID</a>
+      </div>
+    </div>
+
+projects:
+  enabled: true
+  scrollable: true
+  limit: 3
 
 selected_papers: false # includes a list of papers marked as "selected={true}"
 social: false # includes social icons at the bottom of the page
@@ -27,13 +47,18 @@ latest_posts:
   limit: 3 # leave blank to include all the blog posts
 ---
 
-I am a PhD student at National Astronomical Observatory, CAS ([NAOC](https://www.nao.cas.cn/)), starting in 2026. Before that, I studied physics at [Nankai University](https://physics.nankai.edu.cn/).  
+I am a PhD student at National Astronomical Observatory, CAS ([NAOC](https://www.nao.cas.cn/)) in astrophysics, starting in 2026. Before that, I studied physics at [Nankai University](https://physics.nankai.edu.cn/).  
   
 ## Research Interests  
+- Cosmology
+- Radio Astronomy
+- AI for Science
+
 
 ## Education  
-- 2022 - 2026, Physics Bachelor, Nankai University
-- 2026 - now, PhD, NAOC/UCAS
+
+- 2022 - 2026, Bachelor in Physics, Nankai University
+- 2026 - now, PhD in Astrophysics, NAOC/UCAS
 
 
 <!-- Write your biography here. Tell the world about yourself. Link to your favorite [subreddit](http://reddit.com). You can put a picture in, too. The code is already in, just name your picture `prof_pic.jpg` and put it in the `img/` folder.

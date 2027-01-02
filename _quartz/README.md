@@ -1,5 +1,17 @@
 # 从 Obsidian 发布到 Blog
 
+## 直接选取其他目录中的笔记
+
+在主页仓库的 PowerShell 中运行 `.\bin\publish-notes.ps1 -Pick`。可按 Ctrl 多选 Markdown 文件。选择后立即在本地生成预览，不会修改原笔记。也可用 `-AddNote "D:\notes\课程\示例.md"` 指定文件。
+
+选中的文件保存在本机忽略目录 `.quartz-local/selected-notes.json`。无须添加属性，脚本会从首行一级标题或文件名取标题，并以首次选择日为默认日期。明确标记 `publish: false` 或 `draft: true` 的笔记会跳过。对于手动选中的笔记，附件应放在对应笔记旁的 assets 子目录。
+
+- `.\bin\publish-notes.ps1 -List` 列出额外选择的路径。
+- `.\bin\publish-notes.ps1 -Publish` 同步并公开所有仍选中的文章，包括后续修改和 Blog 目录中已勾选的笔记。请先核对预览。
+- `.\bin\publish-notes.ps1 -RemoveNote "D:\notes\课程\示例.md"` 从选择清单移除原路径，随后用 `-Publish` 正式撤下。即使原文件已移动，也可指定旧路径。
+
+## 用 Blog 目录的属性发布
+
 默认只扫描 D:\notes\Blog。使用独立的 Markdown 文件，文件名决定网址，请保持稳定。可在子目录分类，笔记文件名须唯一，推荐使用英文、数字和连字符。Quartz 会把公开笔记放在同一层。
 
 ```yaml

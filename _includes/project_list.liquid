@@ -1,0 +1,20 @@
+{% assign project_list = include.items | sort: 'importance' %}
+{% if project_list.size > 0 %}
+  <div class="project-list{% if include.scrollable %} project-list-scroll{% endif %}"
+    {% if include.scrollable %}role="region" aria-label="Projects" tabindex="0"{% endif %}>
+    <table class="table table-sm table-borderless mb-0">
+      <tbody>
+        {% for project in project_list %}
+          <tr>
+            <th scope="row">
+              <a href="{{ project.redirect | default: project.url | relative_url | escape }}">{{ project.title | escape }}</a>
+            </th>
+            <td>{{ project.description | escape }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% else %}
+  <p>No projects yet.</p>
+{% endif %}

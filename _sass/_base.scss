@@ -675,6 +675,26 @@ footer.sticky-bottom {
 
 // Projects
 
+.project-list {
+  overflow-wrap: anywhere;
+
+  th {
+    width: 28%;
+  }
+
+  @media (max-width: 575px) {
+    th, td {
+      display: block;
+      width: 100%;
+    }
+  }
+}
+
+.project-list-scroll {
+  max-height: min(14rem, 50vh);
+  overflow-y: auto;
+}
+
 .projects {
   a {
     text-decoration: none;

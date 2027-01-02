@@ -48,6 +48,14 @@ layout: default
       {% include news.liquid limit=true %}
     {% endif %}
 
+    {% assign featured_projects = site.projects | where: 'show_on_home', true %}
+    {% if page.projects.enabled and featured_projects.size > 0 %}
+      <section>
+        <h2><a href="{{ '/projects/' | relative_url }}" style="color: inherit">Project</a></h2>
+        {% include project_list.liquid items=featured_projects scrollable=page.projects.scrollable %}
+      </section>
+    {% endif %}
+
     <!-- Latest posts -->
     {% if page.latest_posts and page.latest_posts.enabled %}
       <h2>

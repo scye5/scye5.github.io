@@ -10,6 +10,9 @@ module ExternalPosts
     priority :high
 
     def generate(site)
+      # Keep local previews independent of external blog availability.
+      return if Jekyll.env == 'development'
+
       if site.config['external_sources'] != nil
         site.config['external_sources'].each do |src|
           puts "Fetching external posts from #{src['name']}:"
